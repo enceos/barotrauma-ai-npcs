@@ -1,0 +1,29 @@
+# Local user configuration and generated AI traces
+/config.json
+/HTTP_Response*.txt
+/HTTP_Memory_Embedding.txt
+/Last_Prompt*.txt
+
+# Runtime state
+/SaveData/
+
+# Local development backups
+/_hermes_backups_outside_lua/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.orig
+
+# .NET / IDE artifacts
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

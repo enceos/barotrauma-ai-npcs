@@ -1,0 +1,105 @@
+--[[
+	Missions
+--]]
+
+AI_NPC.Missions = AI_NPC.Missions or {}
+
+-- Lets this run if on the server-side, if it's multiplayer, doesn't let it run on the client, and if it's singleplayer, lets it run on the client.
+if CLIENT and Game.IsMultiplayer then return end
+
+local Utils = AI_NPC.Utils
+local Missions = AI_NPC.Missions
+local SaveData = AI_NPC.SaveData
+local AI_Providers = AI_NPC.AI_Providers
+
+Missions.MissionsFile = ""
+Missions.CurrentMissions = ""
+
+-- Delete or replace problematic parts of mission descriptions.
+local function FixMissionText(input)
+	-- Define a regular expression pattern to match text between ‖
+	local pattern = "‖(.-)‖"
+
+	-- Replace the matched text with an empty string
+	local result = string.gsub(input, pattern, "")
+
+	-- Escape double quotes.
+	result = Utils.EscapeQuotes(result)
+	
+	-- Also replace percent symbols.
+	result = result:gsub("%%", " percent")
+
+	return result
+end
+
+-- Returns a list of mission descriptions.
+local function GetMissionsList()
+
+	local unfinished_missions = {}
+
+	for mission in Game.GameSession.Missions do
+		if not mission.Completed and not mission.Failed then
+			local mission_description = FixMissionText(mission.Description.Value)
+			table.insert(unfinished_missions, "'" .. mission_description .. "'")
+		end
+	end
+	
+	return unfinished_missions
+end
+
+-- Writes the mission summaries from the AI endpoint to the MissionsFile.
+local function GetMissionSummaries(res)
+
+	local ChatProvider = AI_NPC.AI_Providers.CreateForPurpose("chat")
+	local missions = ChatProvider:ParseResponse(res)
+	
+	if string.len(missions) > 0 then
+		Missions.CurrentMissions = FixMissionText(missions)
+		
+		-- Write to file.
+		if File.DirectoryExists(SaveData.CurrentSaveDirectory) then
+			File.Write(Missions.MissionsFile, Missions.CurrentMissions)
+		end
+	end
+		
+end
+
+-- Sends the current missions to the AI endpoint and requests a brief summary of them.
+-- If fromFile is true, attempts to load from MissionsFile if it exists.
+function Missions.LoadMissions(filename, fromFile)
+	Missions.MissionsFile = filename
+
+	local UnfinishedMissions = GetMissionsList()
+
+	-- Default to the full mission text, incase there is a problem getting the summary.
+	Missions.CurrentMissions = table.concat(UnfinishedMissions, ", ")
+
+	-- If there's only one mission, don't bother trying to get a summary or writing the file.
+	if #UnfinishedMissions > 1 then
+		
+		-- If file exists, load from file.
+		if fromFile and File.DirectoryExists(SaveData.CurrentSaveDirectory) and File.Exists(Missions.MissionsFile) then
+			Utils.PrintDebugInfo("Reading missions from file.")
+			Missions.CurrentMissions = FixMissionText(File.Read(Missions.MissionsFile))
+		else
+			local prompt_header = "Summarize these barotrauma missions, remove location names. One taciturn sentence each, avoid list structures: " .. Missions.CurrentMissions
+				
+			local ChatProvider = AI_NPC.AI_Providers.CreateForPurpose("chat")
+			local params = { text = prompt_header }
+			local req, err = ChatProvider:PrepareRequest(params)
+
+			if not req then
+				Utils.PrintErrorText(err or "Unable to prepare mission request.")
+				return false
+			end
+			
+			local savePath = AI_NPC.Path .. "/HTTP_Response_Missions.txt" -- Save HTTP response to a file for debugging purposes.
+			Networking.HttpPost(req.endpoint, function(res) GetMissionSummaries(res) end, req.body, req.content_type, req.headers, savePath)
+		end
+	else
+		-- Delete missions file.
+		if File.DirectoryExists(SaveData.CurrentSaveDirectory) and File.Exists(Missions.MissionsFile) then
+			File.Delete(Missions.MissionsFile)
+		end
+	end
+end

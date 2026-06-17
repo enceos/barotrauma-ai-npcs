@@ -1,0 +1,6 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<contentpackage name="AI NPCs" steamworkshopid="3074046183" corepackage="false" modversion="1.6.9" gameversion="1.11.5.0" installtime="1772651825">
+  <Text file="%ModDir%/Shared/AINPC_EnglishVanilla.xml" />
+  <Orders file="%ModDir%/Shared/AINPC_Orders.xml" />
+  <Other file="%ModDir%/CSharp/RunConfig.xml" />
+</contentpackage>
