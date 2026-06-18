@@ -364,6 +364,21 @@ local function SetOrder(order, character, source, speak)
 	end
 end
 
+local function GetVanillaManualOrderPriority(character, order)
+	local maxPriority = tonumber(CharacterInfo.HighestManualOrderPriority) or 3
+	local manualPriority = maxPriority
+	if character and character.Info and order then
+		local ok, value = pcall(function () return character.Info.GetManualOrderPriority(order) end)
+		if ok and tonumber(value) then
+			manualPriority = tonumber(value)
+		end
+	end
+	manualPriority = math.floor(manualPriority)
+	if manualPriority < 1 then manualPriority = 1 end
+	if manualPriority > maxPriority then manualPriority = maxPriority end
+	return manualPriority
+end
+
 
 local ChatMovementDismissIdentifiers = {
 	wait = true,
@@ -1052,8 +1067,11 @@ local function Follow(source, character, target, remaining_orders, first_order)
 		DebugOrdersSpeak(character, OrderText)
 		local chatorder = GetOrCreateChatCommandsOrder(character, source)
 		local orderPrefab = OrderPrefab.Prefabs["follow"]
-		local order = Order(orderPrefab, found_target, nil, found_target).WithManualPriority(chatorder.Priority+1)
+		local order = Order(orderPrefab, found_target, nil, found_target)
+		local manualPriority = GetVanillaManualOrderPriority(character, order)
+		order = order.WithManualPriority(manualPriority)
 		SetOrder(order, character, source, first_order and not AI_NPC.Config.EnableChat)
+		PrintOrdersStepInfo("FOLLOW: issued vanilla follow order manualPriority=" .. tostring(manualPriority) .. " target=" .. OrdersEntityName(found_target))
 		
 		if next(remaining_orders) then
 			chatorder.WaitForCompletion = "follow"
@@ -9790,11 +9808,13 @@ local function DivingSuit(source, character, target, remaining_orders, first_ord
 	pcall(function () chatorder.Hurry = true end)
 	pcall(function () chatorder.Priority = 130 end)
 
-	local order = Order(orderPrefab, Identifier.Empty, nil, nil).WithManualPriority(130)
+	local order = Order(orderPrefab, Identifier.Empty, nil, nil)
+	local manualPriority = GetVanillaManualOrderPriority(character, order)
+	order = order.WithManualPriority(manualPriority)
 	SetOrder(order, character, source, first_order and not AI_NPC.Config.EnableChat)
 
 	DebugOrdersSpeak(character, "Preparing for expedition.")
-	PrintOrdersStepInfo("DIVING_SUIT: issued vanilla prepareforexpedition order manualPriority=130 rushed=true")
+	PrintOrdersStepInfo("DIVING_SUIT: issued vanilla prepareforexpedition order manualPriority=" .. tostring(manualPriority) .. " objectivePriority=130 rushed=true")
 	AI_NPC.Orders.ProcessOrder(source, character, remaining_orders)
 end
 
